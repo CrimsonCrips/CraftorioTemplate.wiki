@@ -11,6 +11,7 @@ Before reading any of the pages below, make sure your project is wired up as des
 - [Making a Contract](Making-a-Contract.md) — bounty items, data-component matching, rewards, punishments, the contract bootstrap.
 - [Making an Effect](Making-an-Effect.md) — the three effect types, the `unobtainable` flag, the effect bootstraps.
 - [Making an Upgrade](Making-an-Upgrade.md) — datagen (`CraftorioModifierUpgrade`, attribute upgrades) vs. manual (`ActionUpgrade`) upgrade types, and how a new upgrade shows up in the skill tree automatically.
+- [Modifier Targets](Modifier-Targets.md) — a full catalog of every `ModifierTarget`, what each one actually affects, and a real working example of each.
 - [Data Maps](Data-Maps.md) — how Craftorio assigns point values to items/effects/enchantments via real NeoForge Data Maps, with worked addition and replacement examples.
 
 ## The shared pattern

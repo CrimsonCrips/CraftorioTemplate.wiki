@@ -32,6 +32,8 @@ float multiplyFactor = (float) (1.0 + getUpgradeModifierSum(player, ModifierTarg
 
 **If your addon needs a brand-new formula that upgrades should be able to modify** (not one of the existing `ModifierTarget` values), you can't add to Craftorio's enum from outside — but you can add your own custom `ModifierTarget`-shaped system entirely in your own addon: define your own enum, your own sum helper mirroring `getUpgradeModifierSum`, and register `CraftorioModifierUpgrade` instances against Craftorio's *existing* enum only where you want to tap into a formula Craftorio itself already reads.
 
+See [Modifier Targets](Modifier-Targets.md) for a full catalog of every existing `ModifierTarget` — what it affects, which of two different combination formulas it uses (they're not all the same), and a real working example of each.
+
 ### `CraftorioAttributeUpgrade` — vanilla attribute upgrades
 
 For upgrades that modify a vanilla `Attribute` (max health, movement speed, attack damage, etc.), extend `CraftorioAttributeUpgrade` instead — it applies a permanent `AttributeModifier` automatically on unlock:
