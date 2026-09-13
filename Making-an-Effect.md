@@ -87,28 +87,34 @@ You can call as many bootstrap methods as you like inside one `.add(...)` lambda
 
 ## Adding your own effects from this addon
 
+This exact code is live at [`CraftorioTemplateEffectBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateEffectBootstrap.java) — compiles and datagens for real:
+
 ```java
-public class MyEffectBootstrap {
+public class CraftorioTemplateEffectBootstrap {
+
+    private static final ResourceLocation DEFAULT_ICON = Craftorio.getGuiTexture("default_contract_icon.png");
+
     public static void bootstrap(BootstrapContext<CraftorioEffects> context) {
         context.register(
-                ResourceKey.create(CraftorioEffects.REGISTRY_KEY, Craftoriotemplate.prefix("my_buff")),
-                new GeneralMultiplierEffect(2.0F, "registry.my_buff", 60, myIcon, 10, false)
+                ResourceKey.create(CraftorioEffects.REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_buff")),
+                new GeneralMultiplierEffect(1.5F, "registry.craftoriotemplate_example_buff", 45, DEFAULT_ICON, 10, false)
         );
     }
 }
 ```
 
-Wire it in your own `GatherDataEvent` handler the same way as contracts:
+Note there's no `Craftoriotemplate.prefix(...)` convenience helper on the fresh MDK template's mod class — `ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "...")` is the direct equivalent, and what every id in this template actually uses. Reusing `Craftorio.getGuiTexture(...)` for the icon works fine too — it just points at a texture inside Craftorio's own jar, which is on the runtime classpath either way.
+
+Wire it into the *same* `RegistrySetBuilder` as your contracts and upgrades (see the [Making a Contract](Making-a-Contract.md) page for the full `CraftorioTemplateDatagen.java` — one `RegistrySetBuilder` handles all three registries):
 
 ```java
 RegistrySetBuilder registryBuilder = new RegistrySetBuilder()
-        .add(CraftorioEffects.REGISTRY_KEY, MyEffectBootstrap::bootstrap);
-
-event.getGenerator().addProvider(event.includeServer(),
-        new DatapackBuiltinEntriesProvider(output, provider, registryBuilder, Set.of(Craftoriotemplate.MODID)));
+        .add(CraftorioContract.REGISTRY_KEY, CraftorioTemplateContractBootstrap::bootstrap)
+        .add(CraftorioEffects.REGISTRY_KEY, CraftorioTemplateEffectBootstrap::bootstrap)
+        .add(CraftorioUpgrade.REGISTRY_KEY, CraftorioTemplateUpgradeBootstrap::bootstrap);
 ```
 
-This produces `data/craftoriotemplate/craftorio/effect/my_buff.json`, loaded alongside Craftorio's own effects. Since `weight` and `unobtainable` are ordinary fields in the JSON, a server admin can also just as easily hand-write a matching JSON file with no addon mod involved at all.
+This produces `data/craftoriotemplate/craftorio/effect/example_buff.json`, loaded alongside Craftorio's own effects. Since `weight` and `unobtainable` are ordinary fields in the JSON, a server admin can also just as easily hand-write a matching JSON file with no addon mod involved at all.
 
 ## What datagen actually produces
 

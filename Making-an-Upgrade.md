@@ -227,22 +227,26 @@ This is why the parent-lock check matters even though the client UI already grey
 
 ## Adding your own upgrades from this addon
 
+This exact code is live in the template project at [`CraftorioTemplateUpgradeBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateUpgradeBootstrap.java) — it compiles and runs `runData` successfully:
+
 ```java
 public static void bootstrap(BootstrapContext<CraftorioUpgrade> context) {
     ResourceKey<CraftorioUpgrade> craftorioRoot = ResourceKey.create(CraftorioUpgrade.REGISTRY_KEY, Craftorio.prefix("root"));
 
     CraftorioUpgrade.builder()
-            .name("misc.craftoriotemplate.upgrade_my_upgrade")
-            .icon(myIcon)
-            .parent(craftorioRoot)
-            .description("misc.craftoriotemplate.upgrade_my_upgrade_description")
+            .name("misc.craftoriotemplate.upgrade_example_upgrade")
+            .icon(DEFAULT_ICON)
+            .parent(craftorioRoot.location())
+            .description("misc.craftoriotemplate.upgrade_example_upgrade_description")
             .cost(5000)
-            .save(context, ResourceKey.create(CraftorioUpgrade.REGISTRY_KEY, Craftoriotemplate.prefix("my_upgrade")),
+            .save(context, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_upgrade"),
                     b -> CraftorioModifierUpgrade.of(b, ModifierTarget.MULTIPLIER, UpgradeOperation.ADD, 0.15));
 }
 ```
 
-Note `.parent(craftorioRoot)` here takes a plain `ResourceKey`/`ResourceLocation` (the other `.parent(...)` overload) rather than a `Holder.Reference`, since Craftorio's `root` upgrade was registered in a different bootstrap you don't have a `Holder.Reference` for — you just need its id. Wire this into your own `RegistrySetBuilder` the same way as the other two registries, and your upgrade appears attached directly onto Craftorio's own tree.
+Two easy-to-get-wrong details, both caught by actually compiling this: `Builder.parent(...)` only accepts a `Holder.Reference<CraftorioUpgrade>` or a plain `ResourceLocation` — not a `ResourceKey` — so a `ResourceKey` you built yourself (like `craftorioRoot` here, since Craftorio's `root` upgrade was registered in a bootstrap you don't have a `Holder.Reference` for) needs `.location()` first. And `Builder.save(...)`'s second argument is a plain `ResourceLocation`, not a `ResourceKey` — `save` builds the `ResourceKey` internally from the registry it already knows about.
+
+Wire this into your own `RegistrySetBuilder` the same way as the other two registries, and your upgrade appears attached directly onto Craftorio's own tree.
 
 ## What datagen actually produces
 

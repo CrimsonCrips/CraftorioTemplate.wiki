@@ -148,44 +148,58 @@ public static void bootstrap(BootstrapContext<CraftorioContract> context) {
 
 ## Adding your own contracts from this addon
 
-Create your own bootstrap class:
+This exact code is live in the template project at [`CraftorioTemplateContractBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateContractBootstrap.java) — it compiles and `runData` produces real JSON from it (see below). It registers a contract combining a plain-item bounty line with the data-component bounty line technique from earlier in this page:
 
 ```java
-public class MyContractBootstrap {
-    public static void bootstrap(BootstrapContext<CraftorioContract> context) {
-        context.register(
-                ResourceKey.create(CraftorioContract.REGISTRY_KEY, Craftoriotemplate.prefix("my_contract")),
-                new CraftorioContract(
-                        List.of(new CraftorioContractItem(16, Items.IRON_INGOT)),
-                        "my_contract", 600, BigInteger.valueOf(1000),
-                        List.of(new CraftorioContractItemReward(1, Items.DIAMOND)),
-                        Craftoriotemplate.prefix("textures/gui/my_icon.png"),
-                        Optional.empty(),
-                        10,
-                        BigInteger.ZERO, BigInteger.ZERO, BigInteger.valueOf(1_000_000),
-                        Optional.empty()
-                )
-        );
-    }
+public static void bootstrap(BootstrapContext<CraftorioContract> context) {
+    CraftorioEffects requiredRuneEffect = new GeneralMultiplierEffect(2.0F, "registry.craftoriotemplate_required_effect", 60, DEFAULT_ICON, 10, false);
+    ItemStack requiredRune = new ItemStack(CraftorioItems.EFFECT_RUNE.get());
+    requiredRune.set(CraftorioDataComponents.EFFECTS_STORED.get(), List.of(requiredRuneEffect));
+
+    context.register(
+            ResourceKey.create(CraftorioContract.REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_contract")),
+            new CraftorioContract(
+                    List.of(
+                            new CraftorioContractItem(16, Items.IRON_INGOT),
+                            new CraftorioContractItem(1, requiredRune)
+                    ),
+                    "example_contract", 600, BigInteger.valueOf(1000),
+                    List.of(
+                            new CraftorioContractItemReward(4, Items.DIAMOND)
+                    ),
+                    DEFAULT_ICON,
+                    Optional.empty(),
+                    10,
+                    BigInteger.ZERO, BigInteger.ZERO, BigInteger.valueOf(1_000_000),
+                    Optional.empty()
+            )
+    );
 }
 ```
 
-Then wire it into your own `GatherDataEvent` handler, exactly the way Craftorio wires its own:
+`ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_contract")` is how you build your own id here — there's no `prefix(...)` convenience helper on the fresh MDK template's mod class the way `Craftorio.prefix(...)` exists on Craftorio's own (you're welcome to add one to your own mod class if you register enough content that it's worth the boilerplate).
+
+Then wire it into your own `GatherDataEvent` handler, exactly the way Craftorio wires its own — this is the real, live `CraftorioTemplateDatagen.java`:
 
 ```java
 public static void generateData(GatherDataEvent event) {
-    PackOutput output = event.getGenerator().getPackOutput();
+    DataGenerator generator = event.getGenerator();
+    PackOutput output = generator.getPackOutput();
     CompletableFuture<HolderLookup.Provider> provider = event.getLookupProvider();
 
     RegistrySetBuilder registryBuilder = new RegistrySetBuilder()
-            .add(CraftorioContract.REGISTRY_KEY, MyContractBootstrap::bootstrap);
+            .add(CraftorioContract.REGISTRY_KEY, CraftorioTemplateContractBootstrap::bootstrap)
+            .add(CraftorioEffects.REGISTRY_KEY, CraftorioTemplateEffectBootstrap::bootstrap)
+            .add(CraftorioUpgrade.REGISTRY_KEY, CraftorioTemplateUpgradeBootstrap::bootstrap);
 
-    event.getGenerator().addProvider(event.includeServer(),
+    generator.addProvider(event.includeServer(),
             new DatapackBuiltinEntriesProvider(output, provider, registryBuilder, Set.of(Craftoriotemplate.MODID)));
 }
 ```
 
-Running `runData` now produces `data/craftoriotemplate/craftorio/contract/my_contract.json` alongside Craftorio's own `data/craftorio/craftorio/contract/*.json` files — both get picked up together at runtime, and your contract shows up in the game exactly like one of Craftorio's own.
+This one `RegistrySetBuilder` handles all three registries at once — you don't need a separate `DatapackBuiltinEntriesProvider` per registry. Register the listener in your mod's constructor the same way Craftorio does: `modEventBus.addListener(CraftorioTemplateDatagen::generateData);`.
+
+Running `runData` now produces `data/craftoriotemplate/craftorio/contract/example_contract.json` alongside Craftorio's own `data/craftorio/craftorio/contract/*.json` files — both get picked up together at runtime, and your contract shows up in the game exactly like one of Craftorio's own.
 
 ## What datagen actually produces
 
@@ -252,27 +266,28 @@ Notice `Optional.empty()` fields (`punishment`, `requiredModId`) are omitted ent
 
 `randomEffectCount` sits right alongside `rewardingItem` and `amountGiving` — it's just the optional third field on `CraftorioContractItemReward.CODEC`.
 
-If you register a bounty line using the data-component (`ItemStack`) constructor from earlier in this page — requiring a rune with one specific rolled effect — the bounty line serializes with a `contract_item_stack` field instead of `contract_item`, and the item's data components nest under `components`:
+A bounty line registered with the data-component (`ItemStack`) constructor serializes with a `contract_item_stack` field instead of `contract_item`, with the item's data components nested under `components`. This is the real, verified output of the `example_contract` bootstrap shown further down this page — not a hypothetical:
 
 ```json
 {
   "amountRequired": 1,
   "contract_item_stack": {
-    "id": "craftorio:effect_rune",
-    "count": 1,
     "components": {
       "craftorio:effects_stored": [
         {
           "type": "craftorio:general_multiplier",
+          "icon": "craftorio:textures/gui/default_contract_icon.png",
           "multiplier": 2.0,
-          "name": "registry.my_effect",
+          "name": "registry.craftoriotemplate_required_effect",
           "seconds": 60,
           "weight": 10
         }
       ]
-    }
+    },
+    "count": 1,
+    "id": "craftorio:effect_rune"
   }
 }
 ```
 
-This is exactly why `ItemStack.isSameItemSameComponents` matching exists as a separate mode from plain `contract_item` — the JSON captures the full component state, not just the item id, so a rune with a *different* rolled effect (or no `effects_stored` component at all) fails to match this bounty line.
+This is exactly why `ItemStack.isSameItemSameComponents` matching exists as a separate mode from plain `contract_item` — the JSON captures the full component state (including the icon, since `GeneralMultiplierEffect`'s codec writes every field it was constructed with), not just the item id, so a rune with a *different* rolled effect (or no `effects_stored` component at all) fails to match this bounty line.
