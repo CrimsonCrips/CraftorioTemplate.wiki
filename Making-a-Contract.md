@@ -132,6 +132,8 @@ Note that this contract requires plain vanilla bucket *items* — matching is by
 
 ## The bootstrap, and how it functions
 
+The template's real, live contract bootstrap is [`CraftorioTemplateContractBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateContractBootstrap.java) — worth having open alongside this section, since everything below is describing exactly what it does.
+
 A bootstrap is a static method matching the shape NeoForge's `RegistrySetBuilder` expects:
 
 ```java
@@ -148,24 +150,62 @@ public static void bootstrap(BootstrapContext<CraftorioContract> context) {
 
 ## Adding your own contracts from this addon
 
-This exact code is live in the template project at [`CraftorioTemplateContractBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateContractBootstrap.java) — it compiles and `runData` produces real JSON from it (see below). It registers a contract combining a plain-item bounty line with the data-component bounty line technique from earlier in this page:
+This exact code is live at [`CraftorioTemplateContractBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateContractBootstrap.java) — it compiles and `runData` produces real JSON from it (see below). It registers three contracts, one per matching technique covered on this page, kept deliberately separate so each is a clean single-purpose example rather than one contract mixing all three:
 
 ```java
 public static void bootstrap(BootstrapContext<CraftorioContract> context) {
+
     CraftorioEffects requiredRuneEffect = new GeneralMultiplierEffect(2.0F, "registry.craftoriotemplate_required_effect", 60, DEFAULT_ICON, 10, false);
     ItemStack requiredRune = new ItemStack(CraftorioItems.EFFECT_RUNE.get());
     requiredRune.set(CraftorioDataComponents.EFFECTS_STORED.get(), List.of(requiredRuneEffect));
 
     context.register(
-            ResourceKey.create(CraftorioContract.REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_contract")),
+            ResourceKey.create(CraftorioContract.REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_data_component_contract")),
+            new CraftorioContract(
+                    List.of(
+                            new CraftorioContractItem(1, requiredRune)
+                    ),
+                    "example_data_component_contract", 600, BigInteger.valueOf(1000),
+                    List.of(
+                            new CraftorioContractItemReward(4, Items.DIAMOND)
+                    ),
+                    DEFAULT_ICON,
+                    Optional.empty(),
+                    10,
+                    BigInteger.ZERO, BigInteger.ZERO, BigInteger.valueOf(1_000_000),
+                    Optional.empty()
+            )
+    );
+
+    context.register(
+            ResourceKey.create(CraftorioContract.REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_item_tag_contract")),
+            new CraftorioContract(
+                    List.of(
+                            new CraftorioContractItem(32, CraftorioItemTagGen.COPPER)
+                    ),
+                    "example_item_tag_contract", 600, BigInteger.valueOf(800),
+                    List.of(
+                            new CraftorioContractItemReward(2, Items.EMERALD)
+                    ),
+                    DEFAULT_ICON,
+                    Optional.empty(),
+                    10,
+                    BigInteger.ZERO, BigInteger.ZERO, BigInteger.valueOf(1_000_000),
+                    Optional.empty()
+            )
+    );
+
+    context.register(
+            ResourceKey.create(CraftorioContract.REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_item_list_contract")),
             new CraftorioContract(
                     List.of(
                             new CraftorioContractItem(16, Items.IRON_INGOT),
-                            new CraftorioContractItem(1, requiredRune)
+                            new CraftorioContractItem(8, Items.GOLD_INGOT),
+                            new CraftorioContractItem(4, Items.DIAMOND)
                     ),
-                    "example_contract", 600, BigInteger.valueOf(1000),
+                    "example_item_list_contract", 600, BigInteger.valueOf(1200),
                     List.of(
-                            new CraftorioContractItemReward(4, Items.DIAMOND)
+                            new CraftorioContractItemReward(1, Items.NETHERITE_SCRAP)
                     ),
                     DEFAULT_ICON,
                     Optional.empty(),
@@ -177,9 +217,15 @@ public static void bootstrap(BootstrapContext<CraftorioContract> context) {
 }
 ```
 
-`ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "example_contract")` is how you build your own id here — there's no `prefix(...)` convenience helper on the fresh MDK template's mod class the way `Craftorio.prefix(...)` exists on Craftorio's own (you're welcome to add one to your own mod class if you register enough content that it's worth the boilerplate).
+| Contract id | Technique | Bounty |
+|---|---|---|
+| `example_data_component_contract` | `ItemStack` / data-component matching | 1 Effect Rune carrying one specific rolled effect |
+| `example_item_tag_contract` | `TagKey<Item>` matching | 32 of anything in `craftorio:copper` |
+| `example_item_list_contract` | plain `Item` matching | 16 iron ingots + 8 gold ingots + 4 diamonds |
 
-Then wire it into your own `GatherDataEvent` handler, exactly the way Craftorio wires its own — this is the real, live `CraftorioTemplateDatagen.java`:
+`ResourceLocation.fromNamespaceAndPath(Craftoriotemplate.MODID, "...")` is how you build your own ids here — there's no `prefix(...)` convenience helper on the fresh MDK template's mod class the way `Craftorio.prefix(...)` exists on Craftorio's own (you're welcome to add one to your own mod class if you register enough content that it's worth the boilerplate).
+
+Then wire it into your own `GatherDataEvent` handler, exactly the way Craftorio wires its own — this is the real, live [`CraftorioTemplateDatagen.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateDatagen.java):
 
 ```java
 public static void generateData(GatherDataEvent event) {
@@ -199,7 +245,7 @@ public static void generateData(GatherDataEvent event) {
 
 This one `RegistrySetBuilder` handles all three registries at once — you don't need a separate `DatapackBuiltinEntriesProvider` per registry. Register the listener in your mod's constructor the same way Craftorio does: `modEventBus.addListener(CraftorioTemplateDatagen::generateData);`.
 
-Running `runData` now produces `data/craftoriotemplate/craftorio/contract/example_contract.json` alongside Craftorio's own `data/craftorio/craftorio/contract/*.json` files — both get picked up together at runtime, and your contract shows up in the game exactly like one of Craftorio's own.
+Running `runData` now produces `data/craftoriotemplate/craftorio/contract/example_data_component_contract.json` (and the other two, one file per contract) alongside Craftorio's own `data/craftorio/craftorio/contract/*.json` files — both get picked up together at runtime, and your contracts show up in the game exactly like one of Craftorio's own.
 
 ## What datagen actually produces
 
@@ -266,7 +312,7 @@ Notice `Optional.empty()` fields (`punishment`, `requiredModId`) are omitted ent
 
 `randomEffectCount` sits right alongside `rewardingItem` and `amountGiving` — it's just the optional third field on `CraftorioContractItemReward.CODEC`.
 
-A bounty line registered with the data-component (`ItemStack`) constructor serializes with a `contract_item_stack` field instead of `contract_item`, with the item's data components nested under `components`. This is the real, verified output of the `example_contract` bootstrap shown further down this page — not a hypothetical:
+A bounty line registered with the data-component (`ItemStack`) constructor serializes with a `contract_item_stack` field instead of `contract_item`, with the item's data components nested under `components`. This is the real, verified output of `example_data_component_contract`, shown earlier in this page — not a hypothetical:
 
 ```json
 {

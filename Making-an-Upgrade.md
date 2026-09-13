@@ -110,31 +110,56 @@ public void onUnlock(ServerPlayer player, ResourceLocation id) {
 
 Other `ActionUpgrade` subclasses (like `SinkValueScalingUpgrade`) are pure **unlock gates** with no `onUnlock` side effect at all — the corresponding feature elsewhere in the codebase checks `CraftorioMisc.hasUnlockedUpgrade(player, Craftorio.prefix("sink_value_scaling"))` directly by id before applying its bonus, rather than the upgrade doing anything itself on unlock. Either style is valid: do the work in `activateFunction()`/`onUnlock`, or just check the id later wherever the feature lives.
 
-The boilerplate for a plain gate-style `ActionUpgrade` is minimal — no extra constructor parameters needed since `ActionUpgrade` carries no fields of its own beyond the base `CraftorioUpgrade` ones:
+The boilerplate for a plain gate-style `ActionUpgrade` is minimal — no extra constructor parameters needed since `ActionUpgrade` carries no fields of its own beyond the base `CraftorioUpgrade` ones. This is the real, live [`ExampleManualUpgrade.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/skill_tree/ExampleManualUpgrade.java) — unlike the pure-gate examples above, this one *does* override `onUnlock` directly instead of `activateFunction()`, since broadcasting to every online player needs `player.getServer()`, which the no-argument `activateFunction()` has no access to:
 
 ```java
-public class MyActionUpgrade extends ActionUpgrade {
-    public static final MapCodec<MyActionUpgrade> CODEC = Common.CODEC.xmap(
-            c -> new MyActionUpgrade(c.name(), c.icon(), c.parent().orElse(null), c.description(), c.cost()),
+public class ExampleManualUpgrade extends ActionUpgrade {
+
+    public static final MapCodec<ExampleManualUpgrade> CODEC = Common.CODEC.xmap(
+            c -> new ExampleManualUpgrade(c.name(), c.icon(), c.parent().orElse(null), c.description(), c.cost()),
             u -> new Common(u.getNameKey(), u.getIcon(), u.getParent(), u.getDescriptionKey(), u.getCost())
     );
 
-    public MyActionUpgrade(String name, ResourceLocation icon, ResourceLocation parent, String description, BigInteger cost) {
+    public ExampleManualUpgrade(String name, ResourceLocation icon, ResourceLocation parent, String description, BigInteger cost) {
         super(name, icon, parent, description, cost);
     }
 
-    public static MyActionUpgrade of(CraftorioUpgrade.Builder builder) {
-        return new MyActionUpgrade(builder.getName(), builder.getIcon(), builder.getParent(), builder.getDescription(), builder.getCost());
+    public static ExampleManualUpgrade of(CraftorioUpgrade.Builder builder) {
+        return new ExampleManualUpgrade(builder.getName(), builder.getIcon(), builder.getParent(), builder.getDescription(), builder.getCost());
+    }
+
+    @Override
+    public void onUnlock(ServerPlayer player, ResourceLocation id) {
+        for (ServerPlayer target : player.getServer().getPlayerList().getPlayers()) {
+            target.sendSystemMessage(Component.literal("Hello"));
+        }
     }
 
     @Override
     public MapCodec<? extends CraftorioUpgrade> codec() {
-        return MyUpgradeTypes.MY_ACTION.get();
+        return CraftorioTemplateUpgradeTypes.HELLO.get();
     }
 }
 ```
 
+`CraftorioTemplateUpgradeTypes.HELLO` is that new upgrade *type*'s own `TYPES` registration, following exactly the pattern from the section above — see [`CraftorioTemplateUpgradeTypes.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/skill_tree/CraftorioTemplateUpgradeTypes.java):
+
+```java
+public class CraftorioTemplateUpgradeTypes {
+
+    public static final DeferredRegister<MapCodec<? extends CraftorioUpgrade>> TYPES =
+            DeferredRegister.create(CraftorioUpgrade.TYPE_REGISTRY_KEY, Craftoriotemplate.MODID);
+
+    public static final Supplier<MapCodec<ExampleManualUpgrade>> HELLO =
+            TYPES.register("hello", () -> ExampleManualUpgrade.CODEC);
+}
+```
+
+`TYPES.register(modEventBus)` needs calling once, in the mod constructor, the same way `CraftorioUpgradeTypes.TYPES.register(modEventBus)` is called in Craftorio's own — omitting it means `HELLO.get()` throws at registry-bake time, since the `MapCodec` never actually gets added to the type registry.
+
 ## The bootstrap, and how it functions
+
+The template's real, live upgrade bootstrap is [`CraftorioTemplateUpgradeBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateUpgradeBootstrap.java) — it registers 25 upgrades this way, including one example per `ModifierTarget` (see [Modifier Targets](Modifier-Targets.md)) and one per attribute upgrade type.
 
 An upgrade bootstrap uses `CraftorioUpgrade.builder()` rather than a raw constructor, because the builder is what lets you chain a `.parent(...)` reference:
 
@@ -249,6 +274,8 @@ public static void bootstrap(BootstrapContext<CraftorioUpgrade> context) {
 Two easy-to-get-wrong details, both caught by actually compiling this: `Builder.parent(...)` only accepts a `Holder.Reference<CraftorioUpgrade>` or a plain `ResourceLocation` — not a `ResourceKey` — so a `ResourceKey` you built yourself (like `craftorioRoot` here, since Craftorio's `root` upgrade was registered in a bootstrap you don't have a `Holder.Reference` for) needs `.location()` first. And `Builder.save(...)`'s second argument is a plain `ResourceLocation`, not a `ResourceKey` — `save` builds the `ResourceKey` internally from the registry it already knows about.
 
 Wire this into your own `RegistrySetBuilder` the same way as the other two registries, and your upgrade appears attached directly onto Craftorio's own tree.
+
+The real bootstrap doesn't stop there — right after this, it captures the `Holder.Reference` this `.save(...)` call returns and parents the `Greeter` manual upgrade from the previous section onto it (`.parent(exampleUpgrade)` instead of `.parent(craftorioRoot.location())`), then registers one more upgrade per `ModifierTarget` and per attribute upgrade type — 25 in total. See [Modifier Targets](Modifier-Targets.md) for that full catalog with real code and JSON for each one.
 
 ## What datagen actually produces
 
