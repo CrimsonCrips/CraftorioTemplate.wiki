@@ -1,6 +1,6 @@
 # Data Maps
 
-Contracts, effects, and upgrades are all *datapack registries* — separate JSON-backed lists of whole objects. Item/effect/enchantment **point values** work differently: they're a real [NeoForge Data Map](https://docs.neoforged.net/docs/datamaps/), which attaches a single value directly onto an *existing* vanilla or modded registry entry (an `Item`, a `MobEffect`, an `Enchantment`) rather than registering a new object of its own.
+Contracts, effects, and most upgrades are all *datapack registries* — separate JSON-backed lists of whole objects. Item/effect/enchantment **point values** work differently: they're a real [NeoForge Data Map](https://docs.neoforged.net/docs/datamaps/), which attaches a single value directly onto an *existing* vanilla or modded registry entry (an `Item`, a `MobEffect`, an `Enchantment`) rather than registering a new object of its own.
 
 ## Declaration
 
