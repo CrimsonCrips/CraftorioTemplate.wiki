@@ -2,6 +2,8 @@
 
 An effect is one entry in the `craftorio:effect` datapack registry (`CraftorioEffects.REGISTRY_KEY`). Effects are timed buffs or debuffs — a multiplier that applies for a set duration, then expires and removes itself.
 
+> **Build this in-game instead.** Creative mode, Craftorio hub → Dev Tools → Create Effect gives you a type selector plus the multiplier/seconds/weight fields this page documents, and a Generate button that writes either a pasteable Java snippet or a drop-in JSON file. This is the recommended way to build an effect; the walkthrough below is for understanding what that output means. See [Dev Tools](Dev-Tools.md) for the full screen-by-screen tour.
+
 ## The three effect types
 
 All three extend the abstract `CraftorioEffects`, which holds the fields every effect shares: `name` (a lang key), `time` (ticks remaining), `icon`, `weight` (roll weight when randomly granted), and `unobtainable` (see below).

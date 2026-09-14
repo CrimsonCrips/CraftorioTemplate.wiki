@@ -6,17 +6,22 @@ Every piece of addable content in Craftorio (contracts, effects, upgrades) is st
 
 Before reading any of the pages below, make sure your project is wired up as described in the main [README](https://github.com/CrimsonCrips/CraftorioTemplate#readme) — `mavenLocal()` + the third-party repos Craftorio itself depends on (Create, Registrate, Xaero's map, CurseMaven), plus `implementation "org.craftorio:Craftorio:<version>"`.
 
+## Start here: you probably don't need to write any of this by hand
+
+Craftorio ships a full set of in-game creator screens — creative mode, Craftorio hub → **Dev Tools** — that build a contract, an effect, a single upgrade, or an *entire skill tree* (parent links and node positions included) visually, then generate either a pasteable Java snippet shaped exactly like the bootstraps this wiki documents, or a ready-to-drop-in JSON file with no Java or datagen step at all. This is the recommended, primary way to add content — not a beginner shortcut. Every code example on every page below was built and verified this way. Read [Dev Tools](Dev-Tools.md) first, and treat the hand-written-Java pages that follow as the reference for what the generated output *means*, and for the one thing the creator screens genuinely can't do for you: writing the Java class behind a manual (`ActionUpgrade`) upgrade.
+
 ## Pages
 
 Every page links to the real, compiling source it's describing as it goes, but here's the direct index if you just want the code:
 
+- [Dev Tools](Dev-Tools.md) — the in-game creator screens described above, including the Skill Tree Creator's full node-graph editor (drag to move, drag-from-connector to link, multi-select, zoom, Edit Skill Tree to load and extend the live registered tree). Start here.
 - [Making a Contract](Making-a-Contract.md) — bounty items, data-component matching, rewards, punishments, the contract bootstrap. Source: [`CraftorioTemplateContractBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateContractBootstrap.java).
 - [Making an Effect](Making-an-Effect.md) — the three effect types, the `unobtainable` flag, the effect bootstraps. Source: [`CraftorioTemplateEffectBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateEffectBootstrap.java).
-- [Making an Upgrade](Making-an-Upgrade.md) — datagen (`CraftorioModifierUpgrade`, attribute upgrades) vs. manual (`ActionUpgrade`) upgrade types, and how a new upgrade shows up in the skill tree automatically. Source: [`CraftorioTemplateUpgradeBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateUpgradeBootstrap.java), [`ExampleManualUpgrade.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/skill_tree/ExampleManualUpgrade.java).
-- [Modifier Targets](Modifier-Targets.md) — a full catalog of every `ModifierTarget`, what each one actually affects, and a real working example of each. Same source as Making an Upgrade — all 25 upgrades live in one bootstrap.
+- [Making an Upgrade](Making-an-Upgrade.md) — datagen (`CraftorioModifierUpgrade`, attribute upgrades) vs. manual (`ActionUpgrade`) upgrade types, node positioning (`.position(x, y)`), and how a new upgrade shows up in the skill tree automatically. Source: [`CraftorioTemplateUpgradeBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateUpgradeBootstrap.java), [`ExampleManualUpgrade.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/skill_tree/ExampleManualUpgrade.java).
+- [Modifier Targets](Modifier-Targets.md) — a full catalog of every `ModifierTarget`, what each one actually affects, and a real working example of each. Same source as Making an Upgrade — all 26 upgrades live in one bootstrap.
 - [Data Maps](Data-Maps.md) — how Craftorio assigns point values to items/effects/enchantments via real NeoForge Data Maps, with worked addition and replacement examples. Source: [`CraftorioTemplatePointsProvider.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplatePointsProvider.java).
 
-All five are wired together by [`CraftorioTemplateDatagen.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateDatagen.java), the addon's own `GatherDataEvent` handler.
+The four bootstrap/provider pages above (everything except Dev Tools, which isn't a datagen source) are wired together by [`CraftorioTemplateDatagen.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateDatagen.java), the addon's own `GatherDataEvent` handler.
 
 ## The shared pattern
 

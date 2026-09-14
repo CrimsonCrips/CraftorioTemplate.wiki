@@ -2,6 +2,8 @@
 
 A contract is one entry in the `craftorio:contract` datapack registry (`CraftorioContract.REGISTRY_KEY`). It describes a timed bounty: the player hands in a list of required items, and on completion receives points, item rewards, and (on failure) an optional punishment effect.
 
+> **Build this in-game instead.** Creative mode, Craftorio hub → Dev Tools → Create Contract gives you real inventory slots for the bounty and reward grids, the same bounty/reward/punishment fields this page documents, and a Generate button that writes either a pasteable Java snippet or a drop-in JSON file — no hand-typed item lists. This is the recommended way to build a contract; the walkthrough below is for understanding what that output means (and for the one thing the wizard can't express — a tag-matched bounty line, see [Dev Tools](Dev-Tools.md#a-real-example-craftorioredstone_related)).
+
 ## The pieces
 
 ### `CraftorioContractItem` — a single bounty line

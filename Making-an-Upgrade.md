@@ -2,6 +2,12 @@
 
 An upgrade is one entry in the `craftorio:upgrade` datapack registry (`CraftorioUpgrade.REGISTRY_KEY`) — a node in the skill tree the player unlocks with points. There are two families: **datagen** upgrade types, which apply a declared numeric value automatically, and **manual** upgrade types, which run your own code once when unlocked.
 
+> ## Use the in-game Skill Tree Creator instead of typing this by hand
+>
+> Everything on this page — the tree shape, every field on every upgrade, even the on-screen position of each node — can be built visually in creative mode: Craftorio hub → Dev Tools → **Create Skill Tree** (a whole new tree) or **Edit Skill Tree** (loads the live registered tree, including Craftorio's own, for you to extend). Drag out nodes, drag a link from a node's connector onto its parent, fill in the same Target/Operation/Value fields this page documents, and hit Generate for either a pasteable Java snippet shaped exactly like the bootstraps below, or a ready-to-drop-in JSON file with no Java at all.
+>
+> This is the recommended way to build an upgrade tree, full stop — not a shortcut for people who don't want to learn the Java. The rest of this page still matters even if you never hand-write a bootstrap yourself: it's what the generated code and JSON actually mean, and manual (`ActionUpgrade`) upgrades still need a real Java class, since they run your own code on unlock — Dev Tools can only emit a labeled placeholder for those (see [Dev Tools](Dev-Tools.md#manual-upgrades-need-you-to-fill-in-one-blank) for exactly what that placeholder looks like and what you do with it). See [Dev Tools](Dev-Tools.md#the-skill-tree-creator) for the full walkthrough.
+
 ## The upgrade *type* registry
 
 Before an upgrade *instance* can be registered, its Java *class* needs a `MapCodec` entry in `CraftorioUpgradeTypes`:
@@ -159,7 +165,7 @@ public class CraftorioTemplateUpgradeTypes {
 
 ## The bootstrap, and how it functions
 
-The template's real, live upgrade bootstrap is [`CraftorioTemplateUpgradeBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateUpgradeBootstrap.java) — it registers 25 upgrades this way, including one example per `ModifierTarget` (see [Modifier Targets](Modifier-Targets.md)) and one per attribute upgrade type.
+The template's real, live upgrade bootstrap is [`CraftorioTemplateUpgradeBootstrap.java`](https://github.com/CrimsonCrips/CraftorioTemplate/blob/master/src/main/java/org/crimsoncrips/craftoriotemplate/datagen/CraftorioTemplateUpgradeBootstrap.java) — it registers 26 upgrades this way, including one example per `ModifierTarget` (see [Modifier Targets](Modifier-Targets.md)) and one per attribute upgrade type.
 
 An upgrade bootstrap uses `CraftorioUpgrade.builder()` rather than a raw constructor, because the builder is what lets you chain a `.parent(...)` reference:
 
@@ -204,6 +210,28 @@ CraftorioUpgrade.builder()
         .save(context, id("sink_value_scaling"), SinkValueScalingUpgrade::of);
 ```
 
+## Positioning a node in the tree — `.position(x, y)`
+
+By default the skill tree screen lays every node out for you, radially, purely from the parent/child shape described below — you never need to think about coordinates. But `Builder` also has an optional `.position(x, y)` call, which pins a node to an exact spot instead of letting the auto-layout place it:
+
+```java
+CraftorioUpgrade.builder()
+        .name("misc.craftorio.upgrade_health_1")
+        .icon(DEFAULT_ICON)
+        .parent(root)
+        .description("misc.craftorio.upgrade_health_1_description")
+        .cost(1000)
+        .position(285.3, 145.4)
+        .save(context, id("health_1"), b -> HealthUpgrade.of(b, UpgradeOperation.ADD, 2.0));
+```
+
+A few rules worth knowing before you reach for this yourself:
+
+- **Omit it and you get the automatic radial layout**, exactly as before — `.position(...)` is purely opt-in. Internally this is the same as leaving `x`/`y` at their default `0.0, 0.0`, which is indistinguishable from "unset": a non-root node sitting at exactly `(0, 0)` is treated as not having a manual position and falls back to the auto-layout, so there's no way to deliberately pin a non-root node to the exact center — only the root can legitimately sit there.
+- **A root node (no `.parent(...)`) is always forced to `(0, 0)`**, unconditionally, regardless of what you pass to `.position(...)` — both in the real skill tree screen and in the Skill Tree Creator's editor, where a loaded root is drag-locked so it can't be moved at all. This is a deliberate, hard-coded rule, not a default you can override.
+- This is exactly what the Skill Tree Creator writes for you automatically. Every node you drag on that screen gets its canvas `x`/`y` baked into the exported code or JSON the moment you hit Generate — you never type coordinates by hand unless you're editing a hand-written bootstrap directly. If you're laying out a tree yourself in Java, the fastest way to get sane numbers is still to build it once in the Creator and copy what it generates.
+- On the JSON side this shows up as two more optional fields, `"x"` and `"y"`, on every upgrade type (including manual ones) — omitted whenever they're at the default `0.0`, so old JSON written before this feature existed still loads identically.
+
 ## How a new upgrade appears in the tree — automatically
 
 The skill tree screen does not have a separate list of "known" upgrades to update. Every time it opens, it reads the *entire live registry* and lays itself out from scratch:
@@ -225,7 +253,7 @@ for (Holder.Reference<CraftorioUpgrade> holder : registry.holders().toList()) {
 }
 ```
 
-It groups every upgrade by its `getParent()`, finds the roots (upgrades with no parent), and recursively lays out each branch radially outward. **As long as your upgrade is registered with a `.parent(...)` pointing at any existing upgrade (Craftorio's or your own), it appears in the tree with no separate UI registration step.** Point it at Craftorio's own `root` (or any other node) to attach your addon's whole tree onto Craftorio's, or omit `.parent(...)` entirely to start a new, independent tree of your own.
+It groups every upgrade by its `getParent()`, finds the roots (upgrades with no parent), and recursively lays out each branch radially outward — unless a node has a manual `.position(x, y)` set (previous section), in which case that position wins instead of the computed radial spot. **As long as your upgrade is registered with a `.parent(...)` pointing at any existing upgrade (Craftorio's or your own), it appears in the tree with no separate UI registration step.** Point it at Craftorio's own `root` (or any other node) to attach your addon's whole tree onto Craftorio's, or omit `.parent(...)` entirely to start a new, independent tree of your own.
 
 ## Unlocking — validated server-side
 
@@ -275,7 +303,7 @@ Two easy-to-get-wrong details, both caught by actually compiling this: `Builder.
 
 Wire this into your own `RegistrySetBuilder` the same way as the other two registries, and your upgrade appears attached directly onto Craftorio's own tree.
 
-The real bootstrap doesn't stop there — right after this, it captures the `Holder.Reference` this `.save(...)` call returns and parents the `Greeter` manual upgrade from the previous section onto it (`.parent(exampleUpgrade)` instead of `.parent(craftorioRoot.location())`), then registers one more upgrade per `ModifierTarget` and per attribute upgrade type — 25 in total. See [Modifier Targets](Modifier-Targets.md) for that full catalog with real code and JSON for each one.
+The real bootstrap doesn't stop there — right after this, it captures the `Holder.Reference` this `.save(...)` call returns and parents the `Greeter` manual upgrade from the previous section onto it (`.parent(exampleUpgrade)` instead of `.parent(craftorioRoot.location())`), then registers one more upgrade per `ModifierTarget` and per attribute upgrade type — 26 in total. See [Modifier Targets](Modifier-Targets.md) for that full catalog with real code and JSON for each one.
 
 ## What datagen actually produces
 
@@ -310,7 +338,7 @@ The real bootstrap doesn't stop there — right after this, it captures the `Hol
 }
 ```
 
-`sink_value_scaling`, an `ActionUpgrade` — no `operation`/`value`/`target` at all, since `ActionUpgrade.Common`'s codec only carries the five base fields every upgrade has:
+`sink_value_scaling`, an `ActionUpgrade` — no `operation`/`value`/`target` at all, since `ActionUpgrade.Common`'s codec only carries the five base fields every upgrade has, plus the optional `x`/`y` position pair from the previous section — both omitted below since this node never had `.position(...)` called on it, so they're sitting at their default `(0, 0)`:
 
 ```json
 {
